@@ -42,6 +42,24 @@ static const IClassFactoryVtbl h264_decoder_factory_vtbl =
 
 IClassFactory h264_decoder_factory = {&h264_decoder_factory_vtbl};
 
+static HRESULT WINAPI hevc_decoder_factory_CreateInstance(IClassFactory *iface, IUnknown *outer,
+        REFIID riid, void **out)
+{
+    static const GUID CLSID_wg_hevc_decoder = {0x66a85282,0xbd95,0x4328,{0xa2,0x90,0x0c,0xdc,0x9a,0xab,0x69,0xde}};
+    return CoCreateInstance(&CLSID_wg_hevc_decoder, outer, CLSCTX_INPROC_SERVER, riid, out);
+}
+
+static const IClassFactoryVtbl hevc_decoder_factory_vtbl =
+{
+    class_factory_QueryInterface,
+    class_factory_AddRef,
+    class_factory_Release,
+    hevc_decoder_factory_CreateInstance,
+    class_factory_LockServer,
+};
+
+IClassFactory hevc_decoder_factory = {&hevc_decoder_factory_vtbl};
+
 static HRESULT WINAPI wmv_decoder_factory_CreateInstance(IClassFactory *iface, IUnknown *outer,
         REFIID riid, void **out)
 {

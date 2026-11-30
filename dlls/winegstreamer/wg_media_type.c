@@ -377,6 +377,29 @@ static void init_caps_from_video_h264(GstCaps *caps, const MFVIDEOFORMAT *format
     }
 }
 
+static void init_caps_from_video_hevc(GstCaps *caps, const MFVIDEOFORMAT *format, UINT format_size)
+{
+    GstBuffer *buffer;
+
+    gst_structure_remove_field(gst_caps_get_structure(caps, 0), "format");
+    gst_structure_set_name(gst_caps_get_structure(caps, 0), "video/x-h265");
+    gst_caps_set_simple(caps, "stream-format", G_TYPE_STRING, "byte-stream", NULL);
+
+    if (format_size > sizeof(*format) && (buffer = gst_buffer_new_and_alloc(format_size - sizeof(*format))))
+    {
+        gst_buffer_fill(buffer, 0, format + 1, format_size - sizeof(*format));
+        /* Annex B start code: parameter sets in-band; otherwise an hvcC record. */
+        if (format_size - sizeof(*format) >= sizeof(UINT32) && *(UINT32 *)(format + 1) == 0x01000000)
+            gst_caps_set_simple(caps, "streamheader", GST_TYPE_BUFFER, buffer, NULL);
+        else
+        {
+            gst_caps_set_simple(caps, "codec_data", GST_TYPE_BUFFER, buffer, NULL);
+            gst_caps_set_simple(caps, "stream-format", G_TYPE_STRING, "hvc1", NULL);
+        }
+        gst_buffer_unref(buffer);
+    }
+}
+
 static void init_caps_from_video_wmv(GstCaps *caps, const MFVIDEOFORMAT *format, UINT format_size,
         int wmv_version, const char *wmv_format)
 {
@@ -438,6 +461,9 @@ static void init_caps_from_video_subtype(GstCaps *caps, const GUID *subtype, con
         return init_caps_from_video_cinepak(caps, format, format_size);
     if (IsEqualGUID(subtype, &MFVideoFormat_H264))
         return init_caps_from_video_h264(caps, format, format_size);
+    if (IsEqualGUID(subtype, &MFVideoFormat_HEVC) || IsEqualGUID(subtype, &MFVideoFormat_HEVC_ES)
+            || IsEqualGUID(subtype, &MFVideoFormat_H265))
+        return init_caps_from_video_hevc(caps, format, format_size);
     if (IsEqualGUID(subtype, &MFVideoFormat_WMV1))
         return init_caps_from_video_wmv(caps, format, format_size, 1, "WMV1");
     if (IsEqualGUID(subtype, &MFVideoFormat_WMV2))
