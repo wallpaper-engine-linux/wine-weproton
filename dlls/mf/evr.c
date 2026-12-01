@@ -1954,6 +1954,26 @@ static HRESULT WINAPI video_renderer_clock_sink_OnClockStart(IMFClockStateSink *
                         &GUID_NULL, S_OK, NULL);
         }
     }
+    else
+    {
+        /* Starting from paused/running, e.g. seeking back to the start to loop a clip: the session waits for
+         * MEStreamSinkStarted from every stream sink, and a new position needs new samples. */
+        for (i = 0; i < renderer->stream_count; ++i)
+        {
+            struct video_stream *stream = renderer->streams[i];
+
+            EnterCriticalSection(&stream->cs);
+            request_sample = offset != PRESENTATION_CURRENT_POSITION || (stream->flags & EVR_STREAM_SAMPLE_NEEDED);
+            stream->flags |= EVR_STREAM_PREROLLED;
+            stream->flags &= ~EVR_STREAM_SAMPLE_NEEDED;
+            LeaveCriticalSection(&stream->cs);
+
+            IMFMediaEventQueue_QueueEventParamVar(stream->event_queue, MEStreamSinkStarted, &GUID_NULL, S_OK, NULL);
+            if (request_sample)
+                IMFMediaEventQueue_QueueEventParamVar(stream->event_queue, MEStreamSinkRequestSample,
+                        &GUID_NULL, S_OK, NULL);
+        }
+    }
 
     IMFVideoPresenter_OnClockStart(renderer->presenter, systime, offset);
 
